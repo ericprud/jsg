@@ -1,0 +1,20 @@
+[
+  {"group":"wildcards","title":"any value","grammar":"D { a:. }","passes":[{"a":null},{"a":{"b":[1]}}],"fails":[{}]},
+  {"group":"wildcards","title":"any value in an array","grammar":"D { a:[.+] }","passes":[{"a":[null,"x",1]}],"fails":[{"a":[]}]},
+  {"group":"wildcards","title":"any value in a map","grammar":"D { S -> . } S : [a-z]* ;","passes":[{},{"a":null}],"fails":[{"A":1}]},
+  {"group":"arrays","title":"constants","grammar":"D { a:[\"x\"|\"y\"+] }","passes":[{"a":["x","y"]}],"fails":[{"a":["z"]},{"a":[]}]},
+  {"group":"arrays","title":"{n} is exact, {n,} is not","grammar":"D { a:[.{2}] b:[.{2,}] }","passes":[{"a":[1,2],"b":[1,2,3]}],"fails":[{"a":[1,2,3],"b":[1,2]},{"a":[1,2],"b":[1]}]},
+  {"group":"types","title":"a rule called true is still a rule","grammar":"D { a:true } true : 'yes' ;","passes":[{"a":"yes"}],"fails":[{"a":true}]},
+  {"group":"fixes","title":"counts in terminals","grammar":"D { a:Y } Y : [0-9]{4} ;","passes":[{"a":"2026"}],"fails":[{"a":"202"},{"a":"20261"}]},
+  {"group":"fixes","title":"punctuation in terminals","grammar":"D { a:P } P : '(' [a-z]+ ')' | '{|}' | '[]' ;","passes":[{"a":"(x)"},{"a":"{|}"},{"a":"[]"}],"fails":[{"a":"x"},{"a":"{"},{"a":"|"}]},
+  {"group":"fixes","title":"wildcards in terminals","grammar":"D { a:P } P : ...'-' ;","passes":[{"a":"abc-"}],"fails":[{"a":"ab-"}]},
+  {"group":"fixes","title":"a terminal has to match every line","grammar":"D { a:N b:. } N : [0-9]+ ;","passes":[{"a":"1","b":1}],"fails":[{"a":"1\nx","b":1}]},
+  {"group":"fixes","title":"null and arrays are not objects","grammar":"D { a:E } E { b:S? } S : [a-z]* ;","passes":[{"a":{}}],"fails":[{"a":null},{"a":[]},{"a":"x"}]},
+  {"group":"fixes","title":"only objects are maps","grammar":"D { a:{S->.} } S : [a-z]* ;","passes":[{"a":{}}],"fails":[{"a":null},{"a":[1]},{"a":"x"},{"a":5}]},
+  {"group":"fixes","title":"null is not an array","grammar":"D { a:[.*] }","passes":[{"a":[]}],"fails":[{"a":null},{"a":{}}]},
+  {"group":"fixes","title":"groups of three","grammar":"D { (a:S b:S c:S | d:S) } S : [a-z]* ;","passes":[{"a":"x","b":"x","c":"x"},{"d":"x"}],"fails":[{"a":"x","b":"x"},{"a":"x"}]},
+  {"group":"fixes","title":"an empty alternative","grammar":"D { a:S | } S : [a-z]* ;","passes":[{},{"a":"x"}],"fails":[{"b":"x"}]},
+  {"group":"syntax shared with pyjsg","title":"terminals and rules in any order","grammar":"NUM : [0-9]+ ; D { a:NUM b:x } x = NUM | STR ; STR : [a-z]+ ;","passes":["12"],"fails":[{"a":"1","b":"x"},"x"]},
+  {"group":"syntax shared with pyjsg","title":"terminals match numbers and booleans by their text","grammar":"D { a:N b:B } N : [0-9]+ ; B : 'true' | 'false' ;","passes":[{"a":5,"b":true},{"a":"5","b":"true"}],"fails":[{"a":5.5,"b":true},{"a":5,"b":null},{"a":[5],"b":true}]},
+  {"group":"syntax shared with pyjsg","title":"code points and quotes in terminals","grammar":"D { a:P } P : [\\u00C0-\\u00D6'\"!#-9]+ | '\\u00B7' ;","passes":[{"a":"Á"},{"a":"·"},{"a":"'\"!"}],"fails":[{"a":"a"},{"a":"u"}]}
+]

@@ -30,9 +30,14 @@
   function compileRegexp (terminal, m) {
     //console.warn(JSON.stringify(terminal));
     function dive (elt) {
+      if (elt === null) // an empty alternative
+        return "";
       switch (elt.type) {
       case "rept":
-        return "(" + dive(elt.term) + ")" + elt.count;
+        return "(" + dive(elt.term) + ")" +
+          (typeof elt.count === "object" ?
+           "{" + elt.count.min + "," + (elt.count.max === "*" ? "" : elt.count.max) + "}" :
+           elt.count);
       case "wildcard":
         return ".";
       case "alt":
@@ -69,7 +74,7 @@
           var r = s.match(/(?:\\(?:u([0-9a-fA-F]+)|([\\bnrt]))|([^\\]))/);
           var a = atom(r[1], r[2], r[3]);
           switch (a.type) {
-          case 'ch': return a.val.replace(/([?+*\\\.^$])/g, "\\$1");
+          case 'ch': return a.val.replace(/([?+*\\\.^$()[\]{}|])/g, "\\$1");
           case 'esc': return "\\" + a.val;
           case 'hex':
             if ("vals" in a)
@@ -97,7 +102,7 @@
     }
     if (!("regexp" in terminal))
       terminal.pattern = dive(terminal.rule);
-    terminal.regexp = new RegExp("^(" + dive(terminal.rule) + ")$", "m");
+    terminal.regexp = new RegExp("^(" + dive(terminal.rule) + ")$", "s");
   }
 
   function atom (hex, esc, ch) {
@@ -328,7 +333,7 @@ _resolve_QpropertyOrGroup_E_Plus:
 
 _QpropertyOrGroup_E_Plus:
       propertyOrGroup   -> [$1]
-    | _QpropertyOrGroup_E_Plus propertyOrGroup  -> $1.concat($1)
+    | _QpropertyOrGroup_E_Plus propertyOrGroup  -> $1.concat($2)
   ;
 
 _O_QGT_PIPE_E_S_QpropertyOrGroup_E_Plus_C:
@@ -388,7 +393,7 @@ ebnfSuffix:
     GT_OPT      
   | GT_TIMES    
   | GT_PLUS	
-  | GT_LCURLEY INT _Q_O_QGT_COMMA_E_S_QINT_E_Or_QGT_TIMES_E_Opt_C_E_Opt GT_RCURLEY	-> { min: $2, max: $3 }
+  | GT_LCURLEY INT _Q_O_QGT_COMMA_E_S_QINT_E_Or_QGT_TIMES_E_Opt_C_E_Opt GT_RCURLEY	-> { min: $2, max: $3 === null ? $2 : $3 }
   ;
 
 _O_QINT_E_Or_QGT_TIMES_E_C:
@@ -406,7 +411,7 @@ _O_QGT_COMMA_E_S_QINT_E_Or_QGT_TIMES_E_Opt_C:
   ;
 
 _Q_O_QGT_COMMA_E_S_QINT_E_Or_QGT_TIMES_E_Opt_C_E_Opt:
-    	-> "*"
+    	-> null
   | _O_QGT_COMMA_E_S_QINT_E_Or_QGT_TIMES_E_Opt_C     
   ;
 
