@@ -260,3 +260,25 @@
               type: ShapeAnd
               shapeExprs:
               - http://a.example/S1
+- id: open object
+  schema: |
+    person { name:@string age:0..? URI->@string ... }
+    URI : [a-z]+ ':' .*;
+  passes:
+    - id: other properties
+      data:
+        name: Bob
+        shoeSize: 43
+    - id: properties by name
+      data:
+        name: Bob
+        http://a.example/nick: B
+  fails:
+    - id: bad optional property
+      data:
+        name: Bob
+        age: -1
+    - id: bad property by name
+      data:
+        name: Bob
+        http://a.example/nick: 7

@@ -36,7 +36,7 @@ TEMPLATE : '{' .* '}';</pre></td><td><ul>
 <li><code>{ "street":"{mumble}" }</code></li>
 </ul></td><td></td></tr>
 <tr><td><pre>doc { street:nameOrTemplate }
-nameOrTemplate = NAME | "*" | TEMPLATE
+nameOrTemplate = NAME | "*" | TEMPLATE;
 NAME : .*;
 TEMPLATE : '{' .* '}';</pre></td><td><ul>
 <li><code>{ "street":"Elm" }</code></li>
@@ -44,7 +44,7 @@ TEMPLATE : '{' .* '}';</pre></td><td><ul>
 <li><code>{ "street":"{mumble}" }</code></li>
 </ul></td><td></td></tr>
 <tr><td><pre>doc { street:[nameOrTemplate{2,}] }
-nameOrTemplate = NAME | "*" | TEMPLATE
+nameOrTemplate = NAME | "*" | TEMPLATE;
 NAME : .*;
 TEMPLATE : '{' .* '}';</pre></td><td><ul>
 <li><code>{ "street":["Elm","X"] }</code></li>
@@ -87,19 +87,100 @@ START : [\u0061-z\u0041-Z];
 MIDCHAR : START | [0-9];
 NUM : [0-9]+[\u0061-e]?;</pre>
 
+### Wildcards and open objects
+
+`.` is any value. An object only allows the properties it names, unless it says otherwise:
+
+| JSG | allows |
+| --- | --- |
+| `doc { a:STRING ... }` | any other properties |
+| `doc { a:STRING URI->. }` | other properties whose names match `URI`, with any value |
+| `doc { a:STRING URI->NUM{1,2} }` | one or two of them, with values that match `NUM` |
+
+`...` is short for `. -> .*`. Without a cardinality, `->` means any number. It never applies to a property that the object names, so `{ a:STRING? ... }` still rejects `{ "a":1 }`. If several patterns match a name, the first one decides.
+
+### Arrays
+
+| JSG | matches |
+| --- | --- |
+| `[A\|B+]` | one or more, each an `A` or a `B` |
+| `[A, B, C*]` | an `A`, then a `B`, then any number of `C`s |
+| `[A* & "x"]` | any number of `A`s, at least one of which is `"x"` |
+| `[A* & B{1} & C{0,2}]` | any number of `A`s, exactly one of which is a `B` and at most two `C`s |
+
+### Cardinality of properties
+
+A cardinality says how many properties there are, and they all have different names. `{ a:B? }` is an optional `B` and `{ a:.{0} }` forbids `a`. For an array, write `{ a:[B*] }`, not `{ a:B* }`, which is the same as `{ a:B? }`.
+
+Choices of names, rules and name patterns stand for several properties:
+
+| JSG | allows |
+| --- | --- |
+| `person { (home\|work\|mobile):TEL{1,2} }` | one or two of `home`, `work` and `mobile` |
+| `person { phone{1,2} }`<br>`phone = home:TEL \| work:TEL \| mobile:TEL ;` | the same |
+| `person { PHONE->TEL{1,2} }`<br>`PHONE : 'home' \| 'work' \| 'mobile' ;` | the same |
+| `constraint { facet* }`<br>`facet = length:NUM \| pattern:STRING flags:STRING? ;` | any number of alternatives, each of which can have several properties |
+
+An object matches if there is any way to assign its properties to the parts of its definition. `{ phone{1,2} home:TEL }` accepts `home` and `work`: `home` has to be `home:TEL`, so `work` is the `phone`. A name pattern has no choice, as it never applies to a property that the object names. If there are very many ways to assign the properties, validation gives up and reports an error.
+
+### Definitions that can't be satisfied
+
+`JSG.lint(schema)` returns a list of `{ id, message }` for definitions that no object can match, such as
+
+* `{ a:B{2} }` and `{ a:B a:C }`, which need two properties called `a`,
+* `{ phone{4} }`, if `phone` has three alternatives, and
+* `{ PHONE->TEL{3} home:TEL }`, if `PHONE` is `'home' | 'work' | 'mobile'`,
+
+and for `{ a:B* }`, which can be satisfied but probably should be an array. It only considers names, not types. `JSG.schema(schema)` writes these to the console as warnings. `JSG.schema(schema, { lint: "error" })` throws an error instead and `{ lint: "ignore" }` does neither. On the command line, `-e` makes them errors.
+
+### Types
+
+A terminal matches the text of a string, number or boolean, so `[0-9]+` matches both `1` and `"1"`. It never matches `null`. End one with a type, `AGE : [0-9]+ @int ;`, to restrict it. `AGE : @int ;` is any integer. These look at the JSON type:
+
+| JSG | matches |
+| --- | --- |
+| `@string` `@number` `@int` `@bool` `@null` `@object` `@array` | any value of that type |
+| `5` `true` `false` `null` | that value |
+| `100..599` `0..` | an integer in that range |
+| `A - "none"` | an `A` other than `"none"` |
+| `$sub` | the same value as the property `sub` of the innermost object |
+
+`@string`, `@number`, `@object` and `@array` are the types of [RFC 8259](https://www.rfc-editor.org/rfc/rfc8259), `@bool` is its `true` and `false`, and `@null` is its `null`. JSON has no integers: `@int` is a `@number` without a fractional part.
+
+### JSON values
+
+JSG describes the values that JSON text stands for, not the text, so that implementations agree whatever their JSON parsers return:
+
+* A number is a finite IEEE 754 double. `17`, `17.0` and `1.7e1` are the same, and all are `@int`. Integers beyond 2<sup>53</sup> may be rounded, so put long identifiers in strings. A number that is too big for a double, such as `1e400`, only matches `.`.
+* The text of a number, for terminals, is its canonical form in [RFC 8785](https://www.rfc-editor.org/rfc/rfc8785#section-3.2.2.3), which is what Javascript writes: `17`, `0.00001`, `1e-7`, `1e+21`. The text of a string is its characters, without quotes or escapes, and that of a boolean is `true` or `false`.
+* An object has members with unique names. RFC 8259 lets parsers do as they like with `{ "a":1, "a":2 }`. JSG only sees what the parser returns, which is usually the last one. [I-JSON](https://www.rfc-editor.org/rfc/rfc7493) forbids it.
+
+### Compatibility with pyjsg
+
+[pyjsg](https://github.com/linkml/pyjsg) has some spellings of its own, which work here too:
+
+* `@terminals` may precede the terminals. It has no effect: terminals and rules can be in any order.
+* Commas may separate the properties of an object. A comma after the last one, `{ a:B , }`, is the same as `{ a:B ... }`.
+* Property names that share a type can be separated by `|` or spaces: `(min|max):NUM` or `(min max):NUM`. Either way, it matches one of them.
+* `{ -> T }` is the same as `{ . -> T }`.
+* Comments start with `#` or `//`.
+
+[test/conformance.json](test/conformance.json) has grammars and data that don't depend on the implementation, so both can be tested against it.
+
 ### .Directives
 
+* .IMPORT "file.jsg" adds the definitions in another file. Those in the importing file take precedence. In Javascript, use `parseFile(path)`, or set `parser.yy` to `{ url, load: (ref, from) => ({ url, text }) }`.
 * .IGNORE takes a list of properties to globally ignore.
 * .TYPE takes a single property to act as a type discriminator which must match the production name.
 
 | JSON Grammar |  | JSON |
 --- | --- | --- |
-| ```doc { a:STRING } STRING=".*"```                |passes| ```{ "a":"hi" }```                 |
-| ```doc { a:STRING } STRING=".*"```                |fails | ```{ "type":"doc", "a":"hi" }```    |
-| ```.IGNORE type; doc { a:STRING } STRING=".*"```  |passes| ```{ "type":"doc", "a":"hi" }```    |
-| ```doc { a:STRING, type:STRING } STRING=".*"```   |passes| ```{ "type":"doc", "a":"hi" }```    |
-| ```.TYPE type; doc { a:STRING } STRING=".*"```    |passes| ```{ "type":"doc", "a":"hi" }```    |
-| ```.TYPE type; doc { a:STRING } STRING=".*"```    |fails | ```{ "type":"docXXX", "a":"hi" }``` |
+| ```doc { a:STRING } STRING:.*;```               |passes| ```{ "a":"hi" }```                 |
+| ```doc { a:STRING } STRING:.*;```               |fails | ```{ "type":"doc", "a":"hi" }```    |
+| ```.IGNORE type; doc { a:STRING } STRING:.*;``` |passes| ```{ "type":"doc", "a":"hi" }```    |
+| ```doc { a:STRING, type:STRING } STRING:.*;```  |passes| ```{ "type":"doc", "a":"hi" }```    |
+| ```.TYPE type; doc { a:STRING } STRING:.*;```   |passes| ```{ "type":"doc", "a":"hi" }```    |
+| ```.TYPE type; doc { a:STRING } STRING:.*;```   |fails | ```{ "type":"docXXX", "a":"hi" }``` |
 You can push the .TYPE property into each object if you want (and have to if it's not universal).
 Error reports on schemas with a .TYPE directive tend to be terser as failing a discriminator check shortcuts the tests of all the other object properties.
 

@@ -1,0 +1,13 @@
+.IMPORT "storage-description.jsg";
+
+# Only what the pull request adds is here; the rest is imported.
+Storage {
+  "@context":["https://www.w3.org/ns/cid/v1", "https://www.w3.org/ns/lws/v1", .*]
+  id:URI
+  type:("Storage"|["Storage"|URI* & "Storage"])
+  capability:[MoveResource|ExposedMetadata|OtherCapability*]?
+  service:[StorageRoot|NotificationService|OtherService* & StorageRoot & TypeIndex & TypeSearch]
+  ...
+}
+TypeIndex  { type:"TypeIndexService" ... }
+TypeSearch { type:"TypeSearchService" ... }

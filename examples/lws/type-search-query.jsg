@@ -1,0 +1,6 @@
+.IMPORT "common.jsg";
+
+Filter { AT->. RELATION->[URI|[URI+]*] }
+
+AT       : '@' .* ;
+RELATION : [^@] .* ;

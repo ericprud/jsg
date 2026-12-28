@@ -1,0 +1,18 @@
+.IMPORT "common.jsg";
+
+ControlledIdentifierDocument {
+  "@context":(CID|[. * & CID])
+  id:URI
+  controller:(URI|[URI+])?
+  verificationMethod:[method*]?
+  authentication:[URI|method*]?
+  service:[{ id:URI? type:(@string|types) serviceEndpoint:URI ... }*]?
+  isPrimaryTopicOf:(URI|{ id:URI controller:(URI|[URI+])? ... })?
+  ...
+}
+method     = JsonWebKey | Multikey ;
+JsonWebKey { id:URI type:"JsonWebKey" controller:URI publicKeyJwk:{ kty:@string ... } ... }
+Multikey   { id:URI type:"Multikey" controller:URI publicKeyMultibase:MULTIBASE ... }
+
+CID       : 'https://www.w3.org/ns/cid/v1' ;
+MULTIBASE : 'z' .+ ;

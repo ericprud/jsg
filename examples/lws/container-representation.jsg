@@ -1,0 +1,25 @@
+.IMPORT "common.jsg";
+
+Container {
+  "@context":(LWS|[. * & LWS])
+  id:URIREF
+  type:"Container"
+  totalItems:0..
+  items:[ContainedContainer|DataResource*]
+}
+ContainedContainer {
+  id:URIREF
+  type:("Container"|["Container"|URI* & "Container"])
+  modified:DATETIME?
+  URI->.          # properties exposed from the description resource
+}
+DataResource {
+  id:URIREF
+  type:("DataResource"|["DataResource"|URI* & "DataResource"])
+  representations:[Representation+]
+  modified:DATETIME?
+  URI->.
+}
+Representation { format:MEDIATYPE size:0..? }
+
+LWS : 'https://www.w3.org/ns/lws/v1' ;
