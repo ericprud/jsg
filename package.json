@@ -32,6 +32,10 @@
   "author": "Eric Prud'hommeaux <eric.npm@w3.org> (http://www.w3.org/People/Eric/)",
   "license": "MIT",
   "bin": "lib/cli.js",
+  "browser": {
+    "fs": false,
+    "url": false
+  },
   "bugs": {
     "url": "https://github.com/ericprud/jsg/issues"
   },

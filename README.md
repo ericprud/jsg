@@ -169,7 +169,7 @@ JSG describes the values that JSON text stands for, not the text, so that implem
 
 ### .Directives
 
-* .IMPORT "file.jsg" adds the definitions in another file. Those in the importing file take precedence. In Javascript, use `parseFile(path)`, or set `parser.yy` to `{ url, load: (ref, from) => ({ url, text }) }`.
+* .IMPORT adds the definitions in another schema. See [Imports](#imports).
 * .IGNORE takes a list of properties to globally ignore.
 * .TYPE takes a single property to act as a type discriminator which must match the production name.
 
@@ -183,6 +183,34 @@ JSG describes the values that JSON text stands for, not the text, so that implem
 | ```.TYPE type; doc { a:STRING } STRING:.*;```   |fails | ```{ "type":"docXXX", "a":"hi" }``` |
 You can push the .TYPE property into each object if you want (and have to if it's not universal).
 Error reports on schemas with a .TYPE directive tend to be terser as failing a discriminator check shortcuts the tests of all the other object properties.
+
+### Imports
+
+`.IMPORT "lib/common.jsg";` adds the definitions in another schema. The reference is a URL, relative to the schema that it's in, so it works the same way whether that was loaded from a path, a `file:` URL or the web. Write a space in a file name as `%20`. A schema from the web can't import a `file:` URL.
+
+An import isn't textual inclusion. Each schema is parsed by itself, and has to define the terminals that its own terminals use. Then the definitions are merged:
+
+| situation | result | lint |
+| --- | --- | --- |
+| The importing schema and an import define the same name | The importing schema's definition is used, by the import's definitions too | |
+| Two imports define the same name differently | The first one is used | warning |
+| Two imports define the same name the same way, or both import the same schema | | |
+| A schema defines a name twice, with or without imports | The last one is used | warning |
+| An import has a .TYPE or .IGNORE that the main schema doesn't | It has no effect | warning |
+| Schemas import each other | | error |
+
+In Javascript:
+```
+const JSG = require("json-grammar");
+const parsed = await JSG.load("https://example.org/schema.jsg"); // or a path or file: URL
+const errors = JSG.schema(parsed).validator().validate(data);
+```
+* `load(location)` returns a promise. It works in browsers too, where paths are relative to the page.
+* `loadText(text, base)` is for a schema that you have as text. Its imports are relative to `base`, a URL or path, which defaults to the current directory or page.
+* `parseFile(path)` is synchronous, so it can't import from the web.
+* `parser.parse(text)` doesn't load anything by itself. To supply imports, set `parser.parser.yy` to `{ url, load: (ref, from) => ({ url, text }) }`.
+
+The command line, `lib/cli.js schema.jsg data.json`, takes URLs for the schema too.
 
 # Contributing
 
