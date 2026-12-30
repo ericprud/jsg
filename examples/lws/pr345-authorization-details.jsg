@@ -1,0 +1,6 @@
+.IMPORT "common.jsg";
+
+AuthorizationDetails [Purpose|Other+ & Purpose{1}]
+
+Purpose { type:"https://www.w3.org/TR/lws10-odrl-profile/" purpose:URI ... }
+Other   { type:@string - "https://www.w3.org/TR/lws10-odrl-profile/" ... }

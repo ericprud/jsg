@@ -1,0 +1,35 @@
+.IMPORT "common.jsg";
+
+Storage {
+  "@context":["https://www.w3.org/ns/cid/v1", "https://www.w3.org/ns/lws/v1", .*]
+  id:URI
+  type:("Storage"|["Storage"|URI* & "Storage"])
+  capability:[MoveResource|ExposedMetadata|OtherCapability*]?
+  service:[StorageRoot|NotificationService|OtherService* & StorageRoot]
+  verificationMethod:[VerificationMethod*]?
+  authentication:[URI|VerificationMethod*]?
+  ...
+}
+
+described = id:URI? conformsTo:uris? ;
+
+MoveResource    { described type:"MoveResource" appliesTo:[@string*]? preservesIdentifier:@bool? ... }
+ExposedMetadata { described type:"ExposedMetadata" properties:uris ... }
+OtherCapability { described type:(@string - KNOWN_CAPABILITY|types) ... }
+
+StorageRoot {
+  id:URI? type:"StorageRoot" serviceEndpoint:URI
+  conformsTo:[URI* & "https://www.w3.org/TR/lws10-core/"]
+  ...
+}
+NotificationService { described type:"NotificationService" serviceEndpoint:URI subscriptionType:[@string*] ... }
+OtherService        { described type:(@string - KNOWN_SERVICE|types) serviceEndpoint:URI ... }
+
+VerificationMethod {
+  id:URI type:@string controller:URI
+  publicKeyJwk:{ kty:@string ... }?
+  publicKeyMultibase:@string?
+  ...
+}
+KNOWN_CAPABILITY : 'MoveResource' | 'ExposedMetadata' ;
+KNOWN_SERVICE    : 'StorageRoot' | 'NotificationService' ;

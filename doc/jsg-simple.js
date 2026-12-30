@@ -9,6 +9,7 @@ function sum (s) { // cheap way to identify identical strings
   },0);
 }
 let Base = location.origin + location.pathname;
+let SchemaBase = null; // what .IMPORTs are relative to, if not Base
 async function load (selector, entries, func, listItems, side, str) {
   $(selector).empty();
   return Promise.all(entries.map(async entry => {
@@ -16,6 +17,7 @@ async function load (selector, entries, func, listItems, side, str) {
     if ("schemaURL" in entry && !("schema" in entry)) {
       const resp = await fetch(new URL(entry.schemaURL, Base));
       entry.schema = await resp.text();
+      entry.schemaBase = resp.url;
     }
     var li = $('<li><a href="#">' + id + '</li>');
     li.on("click", () => {
@@ -27,12 +29,14 @@ async function load (selector, entries, func, listItems, side, str) {
 }
 
 function clearData () {
+  ++validations; // forget one that is waiting for imports
   $("#data textarea").val("");
   $("#data .status").text(" ");
   $("#results").text("").removeClass("passes fails error");
 }
 
 function clearAll () {
+  SchemaBase = null;
   $("#schema textarea").val("");
   $("#schema .status").text(" ");
   $("#schema li.selected").removeClass("selected");
@@ -48,6 +52,7 @@ function pickSchema (name, schemaTest, elt, listItems, side) {
     clearAll();
   } else {
     $("#schema textarea").val(schemaTest.schema);
+    SchemaBase = schemaTest.schemaBase || null;
     $("#schema .status").text(name);
 
     $("#data textarea").val("");
@@ -77,31 +82,31 @@ function pickData (name, dataTest, elt, listItems, side) {
   }
 }
 
-function validate () {
+let validations = 0;
+async function validate () {
+  const current = ++validations;
+  $("#results").text("").removeClass("passes fails error"); // imports may take a while
+  let text, result;
   try {
     var schemaText = $("#schema textarea").val();
-    // jsg set in ../lib/jsg.js
-    var parsed = jsg.parse(schemaText);
-    var schema = Schema(parsed);
     var dataText = $("#data textarea").val();
+    var parsed = await require("./load.js").loadText(schemaText, SchemaBase || Base);
+    var schema = Schema(parsed, { lint: "ignore" });
+    text = "valid schema";
+    result = "passes";
     if (dataText) {
       var data = JSON.parse(dataText);
       var errors = schema.validator().validate(data);
-      if (errors.length)
-        $("#results").text(errors.join("\n")).
-        removeClass("passes error").addClass("fails");
-      else
-        $("#results").text("data conforms to schema").
-        removeClass("fails error").addClass("passes");
-    } else {
-      $("#results").text("valid schema").
-        removeClass("fails error").addClass("passes");
+      text = errors.length ? errors.join("\n") : "data conforms to schema";
+      result = errors.length ? "fails" : "passes";
     }
+    text += require("./lint.js")(parsed).map(p => "\nwarning: " + p.id + ": " + p.message).join("");
   } catch (e) {
-    var msg = typeof e === "object" && "message" in e ? e.message : e;
-    $("#results").text(msg).
-      removeClass("passes fails").addClass("error");
+    text = typeof e === "object" && "message" in e ? e.message : e;
+    result = "error";
   }
+  if (current === validations) // nothing else was picked while imports loaded
+    $("#results").text(text).removeClass("passes fails error").addClass(result);
 }
 
 $("#data .passes, #data .fails").hide();

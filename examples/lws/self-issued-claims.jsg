@@ -1,0 +1,3 @@
+.IMPORT "common.jsg";
+
+Claims { sub:URI iss:$sub client_id:$sub aud:(@string|[@string+])? exp:@number iat:@number ... }

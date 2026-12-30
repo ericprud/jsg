@@ -3,30 +3,40 @@
 # yacker URL: https://www.w3.org/2005/01/yacker/uploads/jsg?lang=perl
 
 doc              : directive* grammarElt*
-directive        : ".TYPE" ID ("-" ID+)? ";"
-		 | ".IGNORE" ID* ";"
+directive        : ".TYPE" name ("-" ID+)? ";"
+		 | ".IGNORE" name* ";"
+		 | ".IMPORT" STRING ";"
 grammarElt       : objectDef | arrayDef | nonObject | lexerRuleSpec
+                 | '@terminals'                    # no effect
+name             : ID | STRING
 objectDef        : ID objectExpr
 objectExpr       : '{'  '}'
-                 | '{' particle+ ('|' particle*)* '}'
-                 | '{' ID '->' propertyType '}'
+                 | '{' members ('|' members?)* '}'
+                 | '{' '->' propertyType ebnfSuffix? '}'
+members          : particle (','? particle)* ','?   # a last ',' is '...'
+                 | ','
 arrayDef         : ID arrayExpr
-arrayExpr        : '[' propertyType ('|' propertyType)* ebnfSuffix? ']'
-particle         : ID ebnfSuffix? ','?
-                 | propertyOrGroup ','?
+arrayExpr        : '[' arrayMembers (',' arrayMembers)* ('&' arrayMembers)* ']'
+arrayMembers     : propertyType ('|' propertyType)* ebnfSuffix?
+particle         : ID ebnfSuffix?
+                 | propertyOrGroup
 propertyOrGroup  : (ID|STRING) ':' propertyType ebnfSuffix?
-                 | '(' ID ('|' ID)+ ')' ':' propertyType ebnfSuffix?
+                 | '(' ID ('|'? ID)+ ')' ':' propertyType ebnfSuffix?
+                 | nameMatch
                  | '(' propertyOrGroup+ ('|' propertyOrGroup+)+ ')'
-propertyType     : ID
-                 | STRING
-                 | objectExpr
-                 | arrayExpr
-                 | '(' typeAlternatives ')'
-		 | '.'
-
-typeAlternatives : (ID|STRING) ('|' (ID|STRING))+
-nonObject        : ID '=' particle+ ('|' particle*)* ';'
-lexerRuleSpec    : ID ':' lexerRuleBlock ';'
+nameMatch        : (ID | '.') '->' propertyType ebnfSuffix?
+                 | '...'
+propertyType     : typeAtom ('-' typeAtom)*
+typeAtom         : ID | simpleValue
+                 | '(' propertyType ('|' propertyType)+ ')'
+simpleValue      : STRING | objectExpr | arrayExpr | '.' | KIND
+                 | INT ('..' INT?)?
+                 | '$' (ID|STRING)
+nonObject        : ID '=' ruleAlt ('|' ruleAlt?)* ';'
+ruleAlt          : members
+                 | '(' propertyType ('|' propertyType)+ ')'
+                 | (simpleValue | ID '-' typeAtom) ('-' typeAtom)*
+lexerRuleSpec    : ID ':' lexerRuleBlock KIND? ';'
 ebnfSuffix       : '?' | '*' | '+' | "{" INT ("," (INT|"*")?)? "}"
 
 # lexer rules from https://github.com/antlr/grammars-v4/raw/master/antlr4/ANTLRv4Parser.g4
@@ -55,8 +65,10 @@ STRING           : '"' ([^"] | "\\\"")+ '"'
 
 INT              : [0-9]+
 
+KIND             : '@' ('string' | 'number' | 'int' | 'bool' | 'null' | 'object' | 'array')
+
 LEXER_CHAR_SET   : '[' ([^\]] | "\\]")+ ']'
 
 TOKEN_REF        : ID
 @pass            : [ \t\r\n]+
-                 | "#" [^\r\n]*
+                 | ("#" | "//") [^\r\n]*

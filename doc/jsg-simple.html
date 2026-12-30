@@ -77,8 +77,15 @@
       </pre>
     </div>
     <script>
-      function require (module) {
-        return { inspect: JSON.stringify };
+      // Enough of CommonJS for the scripts in ../lib. Each must follow the ones that it requires.
+      var modules = { "util": { inspect: JSON.stringify } };
+      var module = {
+        set exports (exported) {
+          modules["./" + document.currentScript.src.replace(/^.*\//, "")] = exported;
+        }
+      };
+      function require (name) {
+        return name === "./jsg.js" ? { parser: jsg } : modules[name];
       }
       if (typeof Error.captureStackTrace === "undefined")
         Error.captureStackTrace = function (err, lookFor) {
@@ -86,7 +93,10 @@
         }
     </script>
     <script src="../lib/jsg.js"></script>
+    <script src="../lib/assign.js"></script>
+    <script src="../lib/lint.js"></script>
     <script src="../lib/json-grammar.js"></script>
+    <script src="../lib/load.js"></script>
     <script src="//cdnjs.cloudflare.com/ajax/libs/js-yaml/4.1.0/js-yaml.min.js"></script>
     <script src="jsg-simple.js"></script>
   </body>
